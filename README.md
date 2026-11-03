@@ -38,6 +38,7 @@ implementation("net.dreamlu:mica-sherpa-onnx:${version}")
 
 | mica-sherpa-onnx | sherpa-onnx | 说明 |
 |---|---|---|
+| 2.0.1 | v2.0.1 | 新增 VoxLock 目标说话人语音分离（`OfflineSpeechDenoiserVoxLockModelConfig`），无破坏性变更 |
 | 2.0.0 | v2.0.0 | 移除 espeak-ng / piper-phonemize，TTS 音素输入改由 `GenerationConfig` 提供 |
 | 1.13.8 | v1.13.8 | 新增离线 CTC HLG 图解码 |
 | 1.13.7 | v1.13.7 | |
@@ -61,6 +62,30 @@ GenerationConfig config = new GenerationConfig();
 config.setPhonemeCodepoints(new int[][]{{104, 101, 108, 108, 111}}); // "hello"
 GeneratedAudio audio = tts.generateWithConfig("", config);
 ```
+
+## 升级到 2.0.1 的变更
+
+上游 v2.0.1 **没有破坏性变更**，Java API 相对 v2.0.0 只有新增：
+
+| 变更 | 影响 | 说明 |
+|---|---|---|
+| 新增 `OfflineSpeechDenoiserVoxLockModelConfig` | 新能力 | VoxLock 目标说话人语音分离：保留指定说话人的声音、去掉其他说话人 |
+| `OfflineSpeechDenoiserModelConfig.Builder` 新增 `setVoxlock(...)` | 新能力 | 配合上一项使用；不设置时 native 侧仍走 gtcrn / dpdfnet 分支，行为与 v2.0.0 完全一致 |
+
+```java
+// 2.0.1：VoxLock 目标说话人语音分离
+OfflineSpeechDenoiserVoxLockModelConfig voxlock = OfflineSpeechDenoiserVoxLockModelConfig.builder()
+    .setEnrollModel("voxlock_enroll.onnx")  // 必填，文件须存在
+    .setChunkModel("voxlock_chunk.onnx")    // 必填，文件须存在
+    .setVoiceSample("voice.wav")            // 可选，留空则从输入音频取最响的 3 秒
+    .build();
+OfflineSpeechDenoiserModelConfig model = OfflineSpeechDenoiserModelConfig.builder()
+    .setVoxlock(voxlock)
+    .build();
+```
+
+`enrollModel` / `chunkModel` 缺失或文件不存在时，上游会在初始化阶段直接报错（不是静默失效）。
+模型下载地址见 https://github.com/arbazsiddiqui/voxlock/releases/tag/sherpa-onnx-models 。
 
 ## 环境要求
 
@@ -90,7 +115,7 @@ mica-sherpa-onnx/
 ./gradlew build
 ```
 
-构建产物 `build/libs/mica-sherpa-onnx-2.0.0.jar` 同时包含：
+构建产物 `build/libs/mica-sherpa-onnx-2.0.1.jar` 同时包含：
 - 编译后的 Java 类
 - 所有平台 native 库（路径: `sherpa-onnx/native/{platform}/`）
 

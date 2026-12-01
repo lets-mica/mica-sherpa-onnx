@@ -38,11 +38,14 @@ implementation("net.dreamlu:mica-sherpa-onnx:${version}")
 
 | mica-sherpa-onnx | sherpa-onnx | 说明 |
 |---|---|---|
+| 2.0.3 | v2.0.3 | 新增强制对齐器（`ForcedAligner`）与 QNN 配置项，无破坏性变更 |
 | 2.0.1 | v2.0.1 | 新增 VoxLock 目标说话人语音分离（`OfflineSpeechDenoiserVoxLockModelConfig`），无破坏性变更 |
 | 2.0.0 | v2.0.0 | 移除 espeak-ng / piper-phonemize，TTS 音素输入改由 `GenerationConfig` 提供 |
 | 1.13.8 | v1.13.8 | 新增离线 CTC HLG 图解码 |
 | 1.13.7 | v1.13.7 | |
 | 1.13.6 | v1.13.6 | |
+
+注：上游 v2.0.2 的 java-api 变更已随 2.0.3 一并发布（本项目未单独发布 2.0.2）。
 
 ## 升级到 2.0.0 的破坏性变更
 
@@ -87,6 +90,38 @@ OfflineSpeechDenoiserModelConfig model = OfflineSpeechDenoiserModelConfig.builde
 `enrollModel` / `chunkModel` 缺失或文件不存在时，上游会在初始化阶段直接报错（不是静默失效）。
 模型下载地址见 https://github.com/arbazsiddiqui/voxlock/releases/tag/sherpa-onnx-models 。
 
+## 升级到 2.0.3 的变更
+
+上游 v2.0.3 **没有破坏性变更**，Java API 相对 v2.0.1 只有新增：
+
+| 变更 | 影响 | 说明 |
+|---|---|---|
+| 新增 `ForcedAligner`、`ForcedAlignerConfig` | 新能力 | 强制对齐：给定音频与文本，算出每个音素、每个词的时间边界 |
+| 新增 `ForcedAlignmentOptions` | 新能力 | 单句对齐参数：`beam` / `retryBeam` / `transitionScale` / `selfLoopScale` / `acousticScale` |
+| 新增 `ForcedAlignmentResult`、`AlignmentTier`、`AlignmentInterval` | 新能力 | 对齐结果，含 `phones` 与 `words` 两层时间轴，并可导出 Praat TextGrid |
+| `QnnConfig` 新增 `htpPerfMode` | 新能力 | QNN HTP 性能模式开关，默认 `false` |
+| `OfflineWhisperModelConfig`、`OfflineMoonshineModelConfig`、`OfflineNemoEncDecCtcModelConfig` 新增 `qnnConfig` | 新能力 | 这三个模型可切换 QNN 后端；不设置时行为与 v2.0.1 完全一致 |
+
+```java
+// 2.0.3：强制对齐
+ForcedAlignerConfig config = new ForcedAlignerConfig();
+// 模型目录须含 meta.json / final.alimdl / tree / lda.mat
+config.modelDir = "/path/to/english-mfa-v3.1.0";
+config.lexicon = "/path/to/english-mfa-v3.1.0/lexicon.txt";
+
+ForcedAligner aligner = new ForcedAligner(config);
+OfflineStream stream = aligner.createStream();
+stream.acceptWaveform(samples, sampleRate);   // float32，[-1, 1]
+ForcedAlignmentResult result = aligner.compute(stream, "hello world");
+
+System.out.println(result.toTextGrid());       // 存成 .TextGrid 可用 Praat 打开
+```
+
+模型目录不合法时 `new ForcedAligner(config)` 直接抛 `IllegalArgumentException`（不是静默失效），
+具体缺失原因打印在 stderr 上。
+
+模型包地址：https://github.com/k2-fsa/sherpa-onnx/releases/tag/fa-models
+
 ## 环境要求
 
 - JDK 8+
@@ -104,7 +139,7 @@ mica-sherpa-onnx/
 ├── gradlew / gradlew.bat        # Gradle Wrapper 脚本
 ├── gradle/wrapper/              # Gradle Wrapper jar + properties
 └── src/main/java/
-    └── com/k2fsa/sherpa/onnx/   # sherpa-onnx Java API 源码 (102 个文件)
+    └── com/k2fsa/sherpa/onnx/   # sherpa-onnx Java API 源码 (109 个文件)
 ```
 
 ## 构建命令
@@ -115,7 +150,7 @@ mica-sherpa-onnx/
 ./gradlew build
 ```
 
-构建产物 `build/libs/mica-sherpa-onnx-2.0.1.jar` 同时包含：
+构建产物 `build/libs/mica-sherpa-onnx-2.0.3.jar` 同时包含：
 - 编译后的 Java 类
 - 所有平台 native 库（路径: `sherpa-onnx/native/{platform}/`）
 
